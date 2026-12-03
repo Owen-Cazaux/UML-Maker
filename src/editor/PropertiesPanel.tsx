@@ -275,8 +275,12 @@ function DiagramProperties() {
           <dd>créer / renommer</dd>
           <dt>1 … 9</dt>
           <dd>outil de la palette</dd>
-          <dt>Suppr</dt>
-          <dd>supprimer</dd>
+          <dt>Suppr / ⌫</dt>
+          <dd>supprimer la sélection</dd>
+          <dt>Taper du texte</dt>
+          <dd>renommer l'élément sélectionné</dd>
+          <dt>Tab (édition)</dt>
+          <dd>compartiment suivant d'une classe</dd>
           <dt>Ctrl+Z / Ctrl+Y</dt>
           <dd>annuler / rétablir</dd>
           <dt>Ctrl+C / V / D</dt>
@@ -285,8 +289,8 @@ function DiagramProperties() {
           <dd>tout sélectionner</dd>
           <dt>Flèches</dt>
           <dd>déplacer (Maj : ×10)</dd>
-          <dt>F2</dt>
-          <dd>renommer</dd>
+          <dt>F2 / Entrée</dt>
+          <dd>modifier le texte</dd>
           <dt>Ctrl+molette</dt>
           <dd>zoom</dd>
           <dt>Espace+glisser</dt>

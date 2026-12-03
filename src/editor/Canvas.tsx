@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react';
 import { edgePoints } from '../model/edgeGeometry';
-import { center, classLayout, containsRect, descendants, findContainer, isClassifier, nodeBounds, normalizeRect } from '../model/geometry';
+import { center, containsRect, descendants, findContainer, isClassifier, nodeBounds, normalizeRect } from '../model/geometry';
 import { DIAGRAM_TYPES, NODE_KINDS, isMessage, suggestEdgeKind } from '../model/registry';
 import { lifelineAt } from '../model/sequence';
 import type { DiagramType, Issue, NodeKind, Point, Rect, UmlNode } from '../model/types';
 import { buildRenderContext, DiagramContent } from '../render/DiagramContent';
 import { Markers } from '../render/Markers';
 import { COLORS, type MarkerColor } from '../render/theme';
-import { GRID, snapValue, useEditor, type InlineEdit } from '../store/editorStore';
+import { GRID, snapValue, useEditor } from '../store/editorStore';
+import { editAt } from './editTarget';
 import { InlineEditor } from './InlineEditor';
 
 type Gesture =
@@ -154,8 +155,10 @@ export function Canvas({ issues }: Props) {
   // --- Pointeur -------------------------------------------------------------------
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
     const store = useEditor.getState();
-    // Valide la saisie en cours (le blur enregistre la valeur)
-    if (store.editing && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    // Quitte tout champ de saisie (édition en cours, propriétés, titre) : le blur enregistre
+    // la valeur et les raccourcis (Suppr, Retour arrière…) s'appliquent de nouveau au canevas
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.matches('input, textarea, select, [contenteditable="true"]')) active.blur();
     const p = toWorld(e.clientX, e.clientY);
     const target = e.target as Element;
     svgRef.current?.setPointerCapture(e.pointerId);
@@ -469,29 +472,19 @@ export function Canvas({ issues }: Props) {
   const onDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
     const store = useEditor.getState();
     const p = toWorld(e.clientX, e.clientY);
-    const hit = (e.target as Element).closest('[data-id]');
+    // La capture du pointeur redirige l'événement vers le <svg> : on retrouve l'élément sous la souris
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    if (under?.closest('[data-handle]')) return;
+    const hit = under?.closest('[data-id]');
     const id = hit?.getAttribute('data-id');
-    const type = hit?.getAttribute('data-type');
-    if (id && type === 'edge') {
-      const edge = store.diagram!.edges.find((x) => x.id === id)!;
+    let node = id && hit?.getAttribute('data-type') === 'node' ? store.diagram!.nodes.find((n) => n.id === id) : undefined;
+    // Intérieur d'un conteneur : on crée un élément dedans plutôt que de renommer le conteneur
+    if (node && NODE_KINDS[node.kind].container && !inContainerGrabZone(node, p)) node = undefined;
+
+    if (id && (node || hit?.getAttribute('data-type') === 'edge')) {
+      const edit = editAt(store.diagram!, ctx, id, p);
       store.setSelection([id]);
-      store.setEditing({ id, field: edge.kind === 'controlFlow' || edge.kind === 'objectFlow' ? 'guard' : 'edgeName' });
-      return;
-    }
-    const node = id ? store.diagram!.nodes.find((n) => n.id === id) : undefined;
-    if (node && !(NODE_KINDS[node.kind].container && !inContainerGrabZone(node, p))) {
-      store.setSelection([node.id]);
-      let field: InlineEdit['field'] = 'name';
-      if (isClassifier(node)) {
-        const l = classLayout(node);
-        const section = l.sections.find((s) => p.y >= node.y + s.y && p.y <= node.y + s.y + s.h);
-        if (section) field = section.kind;
-      } else if (node.kind === 'note') {
-        field = 'text';
-      } else if (NODE_KINDS[node.kind].unnamed && !(node.kind === 'fragment' && node.operator === 'ref')) {
-        return;
-      }
-      store.setEditing({ id: node.id, field });
+      if (edit) store.setEditing(edit);
       return;
     }
     // Double-clic sur le fond : création de l'élément principal
@@ -641,7 +634,7 @@ export function Canvas({ issues }: Props) {
           )}
         </g>
       </svg>
-      {editing && <InlineEditor editing={editing} ctx={ctx} />}
+      {editing && <InlineEditor key={`${editing.id}:${editing.field}:${editing.index ?? ''}`} editing={editing} ctx={ctx} />}
     </div>
   );
 }

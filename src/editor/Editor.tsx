@@ -5,6 +5,7 @@ import { DIAGRAM_TYPES } from '../model/registry';
 import { useEditor } from '../store/editorStore';
 import { validateDiagram } from '../validation';
 import { Canvas } from './Canvas';
+import { defaultEdit } from './editTarget';
 import { IssuesPanel } from './IssuesPanel';
 import { Palette } from './Palette';
 import { PropertiesPanel } from './PropertiesPanel';
@@ -192,14 +193,17 @@ export function Editor({ id, onHome }: Props) {
         s.setTool({ type: 'select' });
         s.setSelection([]);
       } else if (e.key === 'F2' || e.key === 'Enter') {
-        const n = s.selection.length === 1 ? s.diagram.nodes.find((x) => x.id === s.selection[0]) : undefined;
-        const ed = s.selection.length === 1 ? s.diagram.edges.find((x) => x.id === s.selection[0]) : undefined;
-        if (n) {
+        const edit = s.selection.length === 1 ? defaultEdit(s.diagram, s.selection[0]) : null;
+        if (edit) {
           e.preventDefault();
-          s.setEditing({ id: n.id, field: n.kind === 'note' ? 'text' : 'name' });
-        } else if (ed) {
+          s.setEditing(edit);
+        }
+      } else if (!mod && !e.altKey && e.key.length === 1 && e.key !== ' ' && s.selection.length === 1) {
+        // Saisie directe : taper un caractère remplace le texte de l'élément sélectionné
+        const edit = defaultEdit(s.diagram, s.selection[0]);
+        if (edit) {
           e.preventDefault();
-          s.setEditing({ id: ed.id, field: ed.kind === 'controlFlow' || ed.kind === 'objectFlow' ? 'guard' : 'edgeName' });
+          s.setEditing({ ...edit, seed: e.key });
         }
       } else if (e.key.startsWith('Arrow') && s.selection.length) {
         e.preventDefault();

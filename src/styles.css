@@ -495,14 +495,27 @@ h4 {
   border: 2px solid var(--primary);
   border-radius: 4px;
   background: #fff;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 13px;
-  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.2);
+  color: #111827;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.22);
   outline: none;
   resize: none;
+  overflow: hidden;
 }
-textarea.inline-editor {
-  line-height: 16px;
+.inline-editor.multi {
+  white-space: pre;
+  overflow-x: auto;
+}
+.inline-hint {
+  position: absolute;
+  z-index: 10;
+  max-width: 340px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(17, 24, 39, 0.85);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
 }
 .toast {
   position: fixed;
@@ -715,4 +728,134 @@ textarea.inline-editor {
   gap: 12px;
   height: 100%;
   color: var(--muted);
+}
+
+/* ---------- PDF groupé ---------- */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.section-actions .check {
+  margin: 0;
+  color: var(--muted);
+}
+.row-check {
+  margin-left: 14px;
+  flex-shrink: 0;
+}
+.diagram-list li.selected {
+  background: var(--primary-soft);
+}
+.diagram-list .diagram-open {
+  padding-left: 8px;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(17, 24, 39, 0.35);
+}
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  max-height: calc(100vh - 48px);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 20px 50px rgba(17, 24, 39, 0.25);
+}
+.modal-header,
+.modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+}
+.modal-header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.modal-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+}
+.modal-body {
+  padding: 16px 18px 4px;
+  overflow-y: auto;
+}
+.modal-body .alert {
+  margin-bottom: 12px;
+}
+.modal-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+}
+.modal-footer .muted {
+  margin-right: auto;
+}
+.group-list {
+  list-style: none;
+  margin: 2px 0 8px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.group-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.group-list li:last-child {
+  border-bottom: 0;
+}
+.group-list .diagram-icon {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.group-index {
+  width: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+.group-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.group-meta {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.options-grid {
+  padding-top: 4px;
+}
+.section-head {
+  margin-bottom: 14px;
+}
+.section-head h2 {
+  margin: 0;
 }

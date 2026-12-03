@@ -15,7 +15,24 @@ export interface Viewport {
 
 export interface InlineEdit {
   id: string;
-  field: 'name' | 'attributes' | 'operations' | 'literals' | 'text' | 'edgeName' | 'guard';
+  field:
+    | 'name'
+    | 'attributes'
+    | 'operations'
+    | 'literals'
+    | 'text'
+    | 'lifelineLabel'
+    | 'fragmentGuard'
+    | 'edgeName'
+    | 'guard'
+    | 'sourceMultiplicity'
+    | 'targetMultiplicity';
+  /** Opérande d'un fragment combiné. */
+  index?: number;
+  /** Ligne cliquée dans un compartiment (elle est présélectionnée). */
+  line?: number;
+  /** Caractère tapé au clavier qui a lancé l'édition (remplace le texte). */
+  seed?: string;
 }
 
 interface Clipboard {

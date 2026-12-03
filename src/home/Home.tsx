@@ -1,4 +1,4 @@
-import { Copy, FolderOpen, Trash2 } from 'lucide-react';
+import { Copy, FileText, FolderOpen, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { EXAMPLES } from '../model/examples';
@@ -7,6 +7,7 @@ import { FILE_EXTENSION, parseDiagramFile } from '../model/fileFormat';
 import { DIAGRAM_TYPES } from '../model/registry';
 import type { DiagramSummary, DiagramType } from '../model/types';
 import { DiagramIcon } from './DiagramIcon';
+import { GroupPdfDialog } from './GroupPdfDialog';
 
 const TYPES = Object.keys(DIAGRAM_TYPES) as DiagramType[];
 
@@ -18,12 +19,15 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [dataDir, setDataDir] = useState<string>('');
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [groupOpen, setGroupOpen] = useState(false);
 
   const refresh = useCallback(() => {
     api
       .list()
       .then((l) => {
         setList(l);
+        setSelected((sel) => sel.filter((id) => l.some((d) => d.id === id)));
         setError(null);
       })
       .catch((e: Error) => setError(e.message));
@@ -159,13 +163,40 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
       </section>
 
       <section>
-        <h2>Mes diagrammes</h2>
+        <div className="section-head">
+          <h2>Mes diagrammes</h2>
+          {!!list?.length && (
+            <div className="section-actions">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={selected.length === list.length}
+                  ref={(el) => {
+                    if (el) el.indeterminate = selected.length > 0 && selected.length < list.length;
+                  }}
+                  onChange={(e) => setSelected(e.target.checked ? list.map((d) => d.id) : [])}
+                />
+                Tout sélectionner
+              </label>
+              <button className="btn" onClick={() => setGroupOpen(true)} title="Regrouper plusieurs diagrammes dans un seul PDF">
+                <FileText size={16} /> {selected.length ? `Exporter la sélection en PDF (${selected.length})` : 'PDF groupé…'}
+              </button>
+            </div>
+          )}
+        </div>
         {list === null && !error && <p className="muted">Chargement…</p>}
         {list?.length === 0 && <p className="muted">Aucun diagramme pour l'instant. Créez-en un ci-dessus ou glissez un fichier {FILE_EXTENSION} ici.</p>}
         {!!list?.length && (
           <ul className="diagram-list">
             {list.map((d) => (
-              <li key={d.id}>
+              <li key={d.id} className={selected.includes(d.id) ? 'selected' : undefined}>
+                <input
+                  type="checkbox"
+                  className="row-check"
+                  title="Sélectionner pour le PDF groupé"
+                  checked={selected.includes(d.id)}
+                  onChange={(e) => setSelected((sel) => (e.target.checked ? [...sel, d.id] : sel.filter((x) => x !== d.id)))}
+                />
                 <button className="diagram-open" onClick={() => onOpen(d.id)}>
                   <DiagramIcon type={d.type} small />
                   <span className="diagram-name">{d.name}</span>
@@ -184,6 +215,14 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
         )}
         {dataDir && <p className="muted small">Dossier d'enregistrement : {dataDir}</p>}
       </section>
+
+      {groupOpen && (
+        <GroupPdfDialog
+          // Ordre de la liste, pas l'ordre de clic
+          initial={(list ?? []).filter((d) => selected.includes(d.id))}
+          onClose={() => setGroupOpen(false)}
+        />
+      )}
     </div>
   );
 }
