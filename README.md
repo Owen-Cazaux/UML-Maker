@@ -1,6 +1,7 @@
 # UML-Maker
 Application pour faire des diagrammes UML
 
+L'application doit être local, et parfaitement fonctionner localement.
 
 Fonctionnement : 
 
