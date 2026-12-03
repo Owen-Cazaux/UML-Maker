@@ -54,7 +54,9 @@ variable d'environnement `UML_MAKER_DATA` ; le port avec `UML_MAKER_PORT`).
 ## Utilisation
 
 - **Accueil** : créer un diagramme (ou partir d'un exemple), rouvrir un diagramme
-  enregistré, ouvrir un fichier `.umlmaker` (bouton ou glisser-déposer).
+  enregistré, ouvrir un fichier `.umlmaker` (bouton ou glisser-déposer). La liste
+  affiche une miniature de chaque diagramme ; on peut la filtrer (recherche `Ctrl+F`,
+  sans tenir compte des accents), par type, et la trier (date, nom, type).
 - **Créer un élément** : glisser depuis la palette, cliquer dans la palette puis sur le
   canevas, touches `1` à `9`, ou **double-clic sur le fond** (élément principal du diagramme).
 - **Relier** : sélectionner un élément puis glisser la pastille **+** vers un autre
@@ -66,8 +68,19 @@ variable d'environnement `UML_MAKER_DATA` ; le port avec `UML_MAKER_PORT`).
   sont calculées automatiquement.
 - **Modifier un texte** : double-clic (nom, compartiment d'attributs ou d'opérations,
   garde d'un flot, nom d'un message) ou panneau de propriétés.
+- **Mise en forme** :
+  - des **guides d'alignement** (lignes roses) apparaissent pendant un déplacement et
+    aimantent les bords et centres des autres éléments (`Alt` pour les ignorer) ;
+  - **Ranger** (`Ctrl+Maj+L`) réorganise tout le diagramme selon son type (héritage de
+    haut en bas, acteurs face à leurs cas, couloirs d'activité, messages régulièrement
+    espacés…), annulable avec `Ctrl+Z` ;
+  - **couleurs** de fond et de bordure par élément (ou pour toute une sélection) dans
+    le panneau de propriétés ;
+  - **mini-carte** en bas à droite pour naviguer, et **mode sombre** (boutons de la
+    barre d'outils et de l'accueil).
 - Raccourcis : `Suppr`, `Ctrl+Z`/`Ctrl+Y`, `Ctrl+C`/`V`/`D`, `Ctrl+A`, flèches,
-  `F2`, `Ctrl+molette` (zoom), `Espace`+glisser (déplacement), `Alt` (sans magnétisme).
+  `F2`, `Ctrl+Maj+L` (ranger), `Ctrl+molette` (zoom), `Espace`+glisser (déplacement),
+  `Alt` (sans magnétisme).
 - L'enregistrement est **automatique**.
 
 ### Syntaxe des membres de classe
@@ -81,7 +94,10 @@ opération : [+|-|#|~] nom(param : Type, …) [: TypeRetour] [{abstract}] [{stat
 
 Le panneau **Conformité UML** vérifie le diagramme en continu ; les éléments fautifs
 sont entourés (rouge : erreur, orange : avertissement) et un clic sur un problème le
-sélectionne. Exemples de règles vérifiées :
+sélectionne. Beaucoup de problèmes ont un bouton **Corriger** (ajouter le nœud
+initial ou final, remplacer un lien non conforme, renommer une classe en
+`PascalCase`, saisir le nom manquant…) et **Tout corriger** applique d'un coup les
+corrections automatiques. Exemples de règles vérifiées :
 
 - **Tous** : liens autorisés selon les types d'éléments, héritage circulaire, éléments sans nom, doublons.
 - **Cas d'utilisation** : pas d'association acteur–acteur, acteur hors du système, include/extend entre cas uniquement, inclusions circulaires, éléments isolés.
@@ -94,6 +110,9 @@ sélectionne. Exemples de règles vérifiées :
 
 - **Fichier `.umlmaker`** (JSON) : rouvrable dans l'application (bouton « Ouvrir un fichier »).
 - **PNG** haute résolution, **PDF** vectoriel (texte sélectionnable), **SVG**.
+- **PDF groupé** depuis l'accueil : cocher plusieurs diagrammes (ou ajouter des
+  fichiers `.umlmaker`) pour les réunir dans un seul PDF, avec page de garde,
+  sommaire cliquable, signets et numéros de page.
 
 ## Architecture
 

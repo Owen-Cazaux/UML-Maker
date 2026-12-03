@@ -125,6 +125,12 @@ export interface UmlNode {
 
   // --- Note ---
   text?: string;
+
+  // --- Apparence (facultative) ---
+  /** Couleur de fond (#rrggbb). */
+  fill?: string;
+  /** Couleur de bordure (#rrggbb). */
+  stroke?: string;
 }
 
 export type Navigability = 'none' | 'target' | 'source' | 'both';

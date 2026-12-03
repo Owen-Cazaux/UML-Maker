@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react';
 import { edgePoints } from '../model/edgeGeometry';
-import { center, containsRect, descendants, findContainer, isClassifier, nodeBounds, normalizeRect } from '../model/geometry';
+import { center, containsRect, descendants, findContainer, isClassifier, nodeBounds, normalizeRect, unionRect } from '../model/geometry';
 import { DIAGRAM_TYPES, NODE_KINDS, isMessage, suggestEdgeKind } from '../model/registry';
 import { lifelineAt } from '../model/sequence';
 import type { DiagramType, Issue, NodeKind, Point, Rect, UmlNode } from '../model/types';
@@ -9,10 +9,13 @@ import { Markers } from '../render/Markers';
 import { COLORS, type MarkerColor } from '../render/theme';
 import { GRID, snapValue, useEditor } from '../store/editorStore';
 import { editAt } from './editTarget';
+import { alignGuides, type Guides } from './guides';
 import { InlineEditor } from './InlineEditor';
+import { Minimap } from './Minimap';
+import { usePrefs } from '../store/prefs';
 
 type Gesture =
-  | { type: 'move'; start: Point; ids: string[]; origin: Map<string, Point>; edgeOrigin: Map<string, { y?: number; waypoints?: Point[] }>; moved: boolean; clickedId: string; shift: boolean }
+  | { type: 'move'; start: Point; ids: string[]; origin: Map<string, Point>; edgeOrigin: Map<string, { y?: number; waypoints?: Point[] }>; moved: boolean; clickedId: string; shift: boolean; box: Rect; targets: Rect[] }
   | { type: 'resize'; id: string; start: Point; orig: Rect }
   | { type: 'connect'; source: string; start: Point; y?: number }
   | { type: 'marquee'; start: Point; additive: boolean }
@@ -65,12 +68,14 @@ export function Canvas({ issues }: Props) {
   const viewport = useEditor((s) => s.viewport);
   const tool = useEditor((s) => s.tool);
   const editing = useEditor((s) => s.editing);
+  const showMinimap = usePrefs((s) => s.minimap);
 
   const svgRef = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const spaceDown = useRef(false);
   const [preview, setPreview] = useState<Preview>({});
   const [hover, setHover] = useState<string | null>(null);
+  const [guides, setGuides] = useState<Guides>({});
 
   const ctx = useMemo(() => buildRenderContext(diagram), [diagram]);
   const selected = useMemo(() => new Set(selection), [selection]);
@@ -225,8 +230,12 @@ export function Canvas({ issues }: Props) {
       for (const ed of store.diagram!.edges) {
         if (ids.has(ed.source) && ids.has(ed.target) && ed.waypoints?.length) edgeOrigin.set(ed.id, { waypoints: ed.waypoints });
       }
+      // Guides d'alignement : bords et centres des autres éléments
+      const moving = store.diagram!.nodes.filter((n) => ids.has(n.id));
+      const box = unionRect(moving.map(outline))!;
+      const targets = store.diagram!.nodes.filter((n) => !ids.has(n.id) && n.kind !== 'fragment').map(outline);
       store.beginGesture();
-      gesture.current = { type: 'move', start: p, ids: [...ids], origin, edgeOrigin, moved: false, clickedId: node.id, shift: e.shiftKey };
+      gesture.current = { type: 'move', start: p, ids: [...ids], origin, edgeOrigin, moved: false, clickedId: node.id, shift: e.shiftKey, box, targets };
       return;
     }
 
@@ -277,8 +286,13 @@ export function Canvas({ issues }: Props) {
         if (!g.moved && Math.hypot(dx, dy) * store.viewport.zoom < 3) return;
         g.moved = true;
         const lead = g.origin.get(g.clickedId)!;
-        dx = snapValue(lead.x + dx, snap) - lead.x;
-        dy = snapValue(lead.y + dy, snap) - lead.y;
+        const fixedY = diagram.type === 'sequence' && g.ids.every((id) => isLifelineKind(store.diagram!.nodes.find((n) => n.id === id)?.kind ?? 'note'));
+        // L'alignement sur un autre élément l'emporte sur la grille (Alt : ni l'un ni l'autre)
+        const found = e.altKey ? {} : alignGuides(g.box, g.targets, dx, dy, 6 / store.viewport.zoom);
+        dx = found.dx ?? snapValue(lead.x + dx, snap) - lead.x;
+        dy = found.dy ?? snapValue(lead.y + dy, snap) - lead.y;
+        const next: Guides = { x: found.guides?.x, y: fixedY ? undefined : found.guides?.y };
+        if (next.x !== guides.x || next.y !== guides.y) setGuides(next);
         store.mutate(
           (d) => {
             for (const n of d.nodes) {
@@ -384,6 +398,7 @@ export function Canvas({ issues }: Props) {
     const g = gesture.current;
     gesture.current = null;
     setPreview({});
+    if (guides.x || guides.y) setGuides({});
     if (!g) return;
     const store = useEditor.getState();
     const p = toWorld(e.clientX, e.clientY);
@@ -629,11 +644,15 @@ export function Canvas({ issues }: Props) {
             </g>
           )}
 
+          {guides.x && <line className="guide" x1={guides.x.v} y1={guides.x.from - 12 / z} x2={guides.x.v} y2={guides.x.to + 12 / z} strokeWidth={1 / z} />}
+          {guides.y && <line className="guide" x1={guides.y.from - 12 / z} y1={guides.y.v} x2={guides.y.to + 12 / z} y2={guides.y.v} strokeWidth={1 / z} />}
+
           {preview.marquee && (
             <rect x={preview.marquee.x} y={preview.marquee.y} width={preview.marquee.w} height={preview.marquee.h} fill="rgba(37,99,235,0.08)" stroke={COLORS.selected} strokeWidth={1 / z} pointerEvents="none" />
           )}
         </g>
       </svg>
+      {showMinimap && diagram.nodes.length > 0 && <Minimap diagram={diagram} ctx={ctx} />}
       {editing && <InlineEditor key={`${editing.id}:${editing.field}:${editing.index ?? ''}`} editing={editing} ctx={ctx} />}
     </div>
   );

@@ -1,7 +1,45 @@
-import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Wand2, XCircle } from 'lucide-react';
 import { center, nodeBounds, unionRect } from '../model/geometry';
-import type { Issue, Rect } from '../model/types';
+import type { Diagram, Issue, Rect } from '../model/types';
 import { useEditor } from '../store/editorStore';
+import { fixAll, fixFor, type Fix } from './fixes';
+
+/** Applique une correction (modification ou saisie du texte manquant). */
+export function runFix(fix: Fix) {
+  const store = useEditor.getState();
+  if (fix.apply) {
+    store.mutate((d) => {
+      fix.apply!(d as Diagram);
+      store.reparent(
+        d.nodes.map((n) => n.id),
+        d,
+      );
+    });
+  }
+  if (fix.edit) {
+    store.setSelection([fix.edit.id]);
+    store.setEditing(fix.edit);
+  }
+}
+
+/** Bouton « Corriger » d'un problème, s'il existe une correction. */
+export function FixButton({ issue }: { issue: Issue }) {
+  const diagram = useEditor((s) => s.diagram)!;
+  const fix = fixFor(issue, diagram);
+  if (!fix) return null;
+  return (
+    <button
+      className="fix-btn"
+      title={fix.edit ? 'Saisir le texte manquant' : 'Corriger automatiquement (Ctrl+Z pour annuler)'}
+      onClick={(e) => {
+        e.stopPropagation();
+        runFix(fix);
+      }}
+    >
+      <Wand2 size={12} /> {fix.label}
+    </button>
+  );
+}
 
 /** Centre la vue sur des éléments. */
 export function focusElements(ids: string[], viewportSize: { w: number; h: number }) {
@@ -29,6 +67,8 @@ export function focusElements(ids: string[], viewportSize: { w: number; h: numbe
 
 export function IssuesPanel({ issues, viewportSize }: { issues: Issue[]; viewportSize: () => { w: number; h: number } }) {
   const setSelection = useEditor((s) => s.setSelection);
+  const diagram = useEditor((s) => s.diagram)!;
+  const autoFixable = issues.filter((i) => fixFor(i, diagram)?.apply).length;
   const errors = issues.filter((i) => i.severity === 'error').length;
   const warnings = issues.length - errors;
 
@@ -49,6 +89,23 @@ export function IssuesPanel({ issues, viewportSize }: { issues: Issue[]; viewpor
           )}
         </span>
       </h3>
+      {autoFixable > 1 && (
+        <button
+          className="btn small fix-all"
+          onClick={() =>
+            useEditor.getState().mutate((d) => {
+              fixAll(d as Diagram);
+              useEditor.getState().reparent(
+                d.nodes.map((n) => n.id),
+                d,
+              );
+            })
+          }
+          title="Applique toutes les corrections automatiques (Ctrl+Z pour annuler)"
+        >
+          <Wand2 size={14} /> Tout corriger ({autoFixable})
+        </button>
+      )}
       {issues.length === 0 ? (
         <p className="ok">
           <CheckCircle2 size={16} /> Le diagramme respecte les règles UML vérifiées.
@@ -67,7 +124,10 @@ export function IssuesPanel({ issues, viewportSize }: { issues: Issue[]; viewpor
               }}
             >
               {i.severity === 'error' ? <XCircle size={14} /> : <AlertTriangle size={14} />}
-              <span>{i.message}</span>
+              <span>
+                {i.message}
+                <FixButton issue={i} />
+              </span>
             </li>
           ))}
         </ul>

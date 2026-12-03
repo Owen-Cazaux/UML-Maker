@@ -1,5 +1,5 @@
-import { Copy, FileText, FolderOpen, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Copy, FileText, FolderOpen, Moon, Search, Sun, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
 import { EXAMPLES } from '../model/examples';
 import { createDiagram, newId } from '../model/factory';
@@ -7,11 +7,18 @@ import { FILE_EXTENSION, parseDiagramFile } from '../model/fileFormat';
 import { DIAGRAM_TYPES } from '../model/registry';
 import type { DiagramSummary, DiagramType } from '../model/types';
 import { DiagramIcon } from './DiagramIcon';
+import { usePrefs } from '../store/prefs';
 import { GroupPdfDialog } from './GroupPdfDialog';
+import { Thumbnail } from './Thumbnail';
 
 const TYPES = Object.keys(DIAGRAM_TYPES) as DiagramType[];
 
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+
+type SortKey = 'recent' | 'name' | 'type';
+
+/** Recherche insensible à la casse et aux accents. */
+const normalize = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [list, setList] = useState<DiagramSummary[] | null>(null);
@@ -21,6 +28,37 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [groupOpen, setGroupOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<DiagramType | 'all'>('all');
+  const [sort, setSort] = useState<SortKey>('recent');
+  const { dark, setDark } = usePrefs();
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Liste affichée : recherche, filtre par type et tri
+  const visible = useMemo(() => {
+    const q = normalize(query.trim());
+    const items = (list ?? []).filter((d) => (typeFilter === 'all' || d.type === typeFilter) && (!q || normalize(`${d.name} ${DIAGRAM_TYPES[d.type].label}`).includes(q)));
+    const byName = (a: DiagramSummary, b: DiagramSummary) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true });
+    if (sort === 'name') items.sort(byName);
+    else if (sort === 'type') items.sort((a, b) => DIAGRAM_TYPES[a.type].label.localeCompare(DIAGRAM_TYPES[b.type].label, 'fr') || byName(a, b));
+    else items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return items;
+  }, [list, query, typeFilter, sort]);
+
+  // Ctrl+F ou / : aller à la recherche
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') || (e.key === '/' && !typing)) {
+        if (!searchRef.current) return;
+        e.preventDefault();
+        searchRef.current.focus();
+        searchRef.current.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const refresh = useCallback(() => {
     api
@@ -116,9 +154,14 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
             <p>Diagrammes UML conformes, rapidement et en local.</p>
           </div>
         </div>
-        <button className="btn" onClick={() => fileInput.current?.click()}>
-          <FolderOpen size={16} /> Ouvrir un fichier {FILE_EXTENSION}
-        </button>
+        <div className="home-actions">
+          <button className="icon-btn" onClick={() => setDark(!dark)} title={dark ? 'Mode clair' : 'Mode sombre'}>
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <button className="btn" onClick={() => fileInput.current?.click()}>
+            <FolderOpen size={16} /> Ouvrir un fichier {FILE_EXTENSION}
+          </button>
+        </div>
         <input
           ref={fileInput}
           type="file"
@@ -170,11 +213,14 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
               <label className="check">
                 <input
                   type="checkbox"
-                  checked={selected.length === list.length}
+                  checked={visible.length > 0 && visible.every((d) => selected.includes(d.id))}
                   ref={(el) => {
-                    if (el) el.indeterminate = selected.length > 0 && selected.length < list.length;
+                    if (el) el.indeterminate = visible.some((d) => selected.includes(d.id)) && !visible.every((d) => selected.includes(d.id));
                   }}
-                  onChange={(e) => setSelected(e.target.checked ? list.map((d) => d.id) : [])}
+                  onChange={(e) => {
+                    const ids = visible.map((d) => d.id);
+                    setSelected((sel) => (e.target.checked ? [...new Set([...sel, ...ids])] : sel.filter((id) => !ids.includes(id))));
+                  }}
                 />
                 Tout sélectionner
               </label>
@@ -187,8 +233,48 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
         {list === null && !error && <p className="muted">Chargement…</p>}
         {list?.length === 0 && <p className="muted">Aucun diagramme pour l'instant. Créez-en un ci-dessus ou glissez un fichier {FILE_EXTENSION} ici.</p>}
         {!!list?.length && (
+          <div className="list-tools">
+            <label className="search">
+              <Search size={15} />
+              <input ref={searchRef} type="search" value={query} placeholder="Rechercher un diagramme…  (Ctrl+F)" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQuery('')} aria-label="Rechercher un diagramme" />
+              {query && (
+                <button className="icon-btn" onClick={() => setQuery('')} title="Effacer">
+                  <X size={14} />
+                </button>
+              )}
+            </label>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as DiagramType | 'all')} aria-label="Filtrer par type">
+              <option value="all">Tous les types</option>
+              {TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {DIAGRAM_TYPES[t].label} ({list.filter((d) => d.type === t).length})
+                </option>
+              ))}
+            </select>
+            <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Trier">
+              <option value="recent">Modifiés récemment</option>
+              <option value="name">Nom (A → Z)</option>
+              <option value="type">Type</option>
+            </select>
+          </div>
+        )}
+        {!!list?.length && visible.length === 0 && (
+          <p className="muted">
+            Aucun diagramme ne correspond.{' '}
+            <button
+              className="link"
+              onClick={() => {
+                setQuery('');
+                setTypeFilter('all');
+              }}
+            >
+              Effacer les filtres
+            </button>
+          </p>
+        )}
+        {!!visible.length && (
           <ul className="diagram-list">
-            {list.map((d) => (
+            {visible.map((d) => (
               <li key={d.id} className={selected.includes(d.id) ? 'selected' : undefined}>
                 <input
                   type="checkbox"
@@ -198,7 +284,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
                   onChange={(e) => setSelected((sel) => (e.target.checked ? [...sel, d.id] : sel.filter((x) => x !== d.id)))}
                 />
                 <button className="diagram-open" onClick={() => onOpen(d.id)}>
-                  <DiagramIcon type={d.type} small />
+                  <Thumbnail summary={d} />
                   <span className="diagram-name">{d.name}</span>
                   <span className="diagram-type">{DIAGRAM_TYPES[d.type].label}</span>
                   <span className="diagram-date">{dateFormat.format(new Date(d.updatedAt))}</span>
@@ -219,7 +305,8 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
       {groupOpen && (
         <GroupPdfDialog
           // Ordre de la liste, pas l'ordre de clic
-          initial={(list ?? []).filter((d) => selected.includes(d.id))}
+          // Dans l'ordre affiché, puis les éléments sélectionnés masqués par la recherche
+          initial={[...visible, ...(list ?? []).filter((d) => !visible.includes(d))].filter((d) => selected.includes(d.id))}
           onClose={() => setGroupOpen(false)}
         />
       )}

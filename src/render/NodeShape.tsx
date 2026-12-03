@@ -8,6 +8,30 @@ import { COLORS } from './theme';
 
 const SW = 1.4;
 
+/** Couleurs d'un élément : celles choisies par l'utilisateur, sinon le thème. */
+interface Palette {
+  fill: string;
+  cfill: string;
+  stroke: string;
+  shade: string;
+}
+
+/** Assombrit une couleur #rrggbb (faces latérales des boîtes 3D). */
+function darken(hex: string, k = 0.12): string {
+  const v = parseInt(hex.slice(1), 16);
+  const c = (shift: number) => Math.round(((v >> shift) & 255) * (1 - k));
+  return `#${((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, '0')}`;
+}
+
+export function paletteOf(node: UmlNode): Palette {
+  return {
+    fill: node.fill ?? COLORS.fill,
+    cfill: node.fill ?? COLORS.containerFill,
+    stroke: node.stroke ?? COLORS.stroke,
+    shade: node.fill ? darken(node.fill) : COLORS.shade,
+  };
+}
+
 interface TextProps {
   x: number;
   y: number;
@@ -60,15 +84,15 @@ function Underline({ x, y, text, size = FONT_SIZE, anchor = 'start' }: { x: numb
   return <line x1={x0} y1={y + 2} x2={x0 + w} y2={y + 2} stroke={COLORS.text} strokeWidth={0.9} />;
 }
 
-function StickFigure({ cx, top, height, width }: { cx: number; top: number; height: number; width: number }) {
+function StickFigure({ cx, top, height, width, p }: { cx: number; top: number; height: number; width: number; p: Palette }) {
   const r = Math.max(5, height * 0.15);
   const neck = top + r * 2;
   const hip = top + height * 0.62;
   const arms = top + height * 0.38;
   const half = Math.min(width / 2, height * 0.32);
   return (
-    <g stroke={COLORS.stroke} strokeWidth={SW} fill="none" strokeLinecap="round">
-      <circle cx={cx} cy={top + r} r={r} fill={COLORS.fill} />
+    <g stroke={p.stroke} strokeWidth={SW} fill="none" strokeLinecap="round">
+      <circle cx={cx} cy={top + r} r={r} fill={p.fill} />
       <line x1={cx} y1={neck} x2={cx} y2={hip} />
       <line x1={cx - half} y1={arms} x2={cx + half} y2={arms} />
       <line x1={cx} y1={hip} x2={cx - half * 0.85} y2={top + height} />
@@ -82,12 +106,13 @@ function stereo(s?: string) {
 }
 
 function ClassShape({ node }: { node: UmlNode }) {
+  const p = paletteOf(node);
   const l = classLayout(node);
   const { x, y } = node;
   const nameY = y + l.headerH - 10;
   return (
     <g>
-      <rect x={x} y={y} width={l.w} height={l.h} fill={COLORS.fill} stroke={COLORS.stroke} strokeWidth={SW} />
+      <rect x={x} y={y} width={l.w} height={l.h} fill={p.fill} stroke={p.stroke} strokeWidth={SW} />
       {l.stereotype && (
         <SvgText x={x + l.w / 2} y={y + 18} anchor="middle" size={12}>
           {stereo(l.stereotype)}
@@ -98,7 +123,7 @@ function ClassShape({ node }: { node: UmlNode }) {
       </SvgText>
       {l.sections.map((s, si) => (
         <g key={si}>
-          <line x1={x} y1={y + s.y} x2={x + l.w} y2={y + s.y} stroke={COLORS.stroke} strokeWidth={SW} />
+          <line x1={x} y1={y + s.y} x2={x + l.w} y2={y + s.y} stroke={p.stroke} strokeWidth={SW} />
           {s.lines.map((line, i) => {
             const parsed = s.kind === 'operations' ? parseOperation(line) : s.kind === 'attributes' ? parseAttribute(line) : null;
             const ty = y + s.y + 4 + (i + 1) * LINE_HEIGHT - 4;
@@ -120,14 +145,15 @@ function ClassShape({ node }: { node: UmlNode }) {
 }
 
 function Box3D({ node }: { node: UmlNode }) {
+  const p = paletteOf(node);
   const { x, y, w, h } = node;
   const d = 12;
   const st = stereo(node.stereotype);
   return (
     <g strokeLinejoin="round">
-      <polygon points={`${x},${y + d} ${x + d},${y} ${x + w},${y} ${x + w - d},${y + d}`} fill={COLORS.shade} stroke={COLORS.stroke} strokeWidth={SW} />
-      <polygon points={`${x + w - d},${y + d} ${x + w},${y} ${x + w},${y + h - d} ${x + w - d},${y + h}`} fill={COLORS.shade} stroke={COLORS.stroke} strokeWidth={SW} />
-      <rect x={x} y={y + d} width={w - d} height={h - d} fill={COLORS.containerFill} stroke={COLORS.stroke} strokeWidth={SW} />
+      <polygon points={`${x},${y + d} ${x + d},${y} ${x + w},${y} ${x + w - d},${y + d}`} fill={p.shade} stroke={p.stroke} strokeWidth={SW} />
+      <polygon points={`${x + w - d},${y + d} ${x + w},${y} ${x + w},${y + h - d} ${x + w - d},${y + h}`} fill={p.shade} stroke={p.stroke} strokeWidth={SW} />
+      <rect x={x} y={y + d} width={w - d} height={h - d} fill={p.cfill} stroke={p.stroke} strokeWidth={SW} />
       {st && (
         <SvgText x={x + (w - d) / 2} y={y + d + 17} anchor="middle" size={12}>
           {st}
@@ -140,18 +166,18 @@ function Box3D({ node }: { node: UmlNode }) {
   );
 }
 
-function DocIcon({ x, y }: { x: number; y: number }) {
+function DocIcon({ x, y, p }: { x: number; y: number; p: Palette }) {
   return (
-    <g fill={COLORS.fill} stroke={COLORS.stroke} strokeWidth={1}>
+    <g fill={p.fill} stroke={p.stroke} strokeWidth={1}>
       <path d={`M${x},${y} h8 l5,5 v12 h-13 z`} />
       <path d={`M${x + 8},${y} v5 h5`} fill="none" />
     </g>
   );
 }
 
-function ComponentIcon({ x, y }: { x: number; y: number }) {
+function ComponentIcon({ x, y, p }: { x: number; y: number; p: Palette }) {
   return (
-    <g fill={COLORS.fill} stroke={COLORS.stroke} strokeWidth={1}>
+    <g fill={p.fill} stroke={p.stroke} strokeWidth={1}>
       <rect x={x + 4} y={y} width={14} height={18} />
       <rect x={x} y={y + 3} width={8} height={4} />
       <rect x={x} y={y + 11} width={8} height={4} />
@@ -160,6 +186,7 @@ function ComponentIcon({ x, y }: { x: number; y: number }) {
 }
 
 function LifelineShape({ node, info }: { node: UmlNode; info?: LifelineInfo }) {
+  const p = paletteOf(node);
   const cx = node.x + node.w / 2;
   const top = info?.top ?? node.y;
   const headerH = info?.headerH ?? 40;
@@ -168,15 +195,15 @@ function LifelineShape({ node, info }: { node: UmlNode; info?: LifelineInfo }) {
   return (
     <g>
       <rect x={cx - 14} y={top + headerH} width={28} height={Math.max(0, bottom - top - headerH)} fill="transparent" data-part="body" />
-      <line x1={cx} y1={top + headerH} x2={cx} y2={bottom} stroke={COLORS.stroke} strokeWidth={1.2} strokeDasharray="6 4" />
+      <line x1={cx} y1={top + headerH} x2={cx} y2={bottom} stroke={p.stroke} strokeWidth={1.2} strokeDasharray="6 4" />
       {node.kind === 'lifeline' ? (
         <>
-          <rect x={node.x} y={top} width={node.w} height={headerH} fill={COLORS.fill} stroke={COLORS.stroke} strokeWidth={SW} />
+          <rect x={node.x} y={top} width={node.w} height={headerH} fill={p.fill} stroke={p.stroke} strokeWidth={SW} />
           <CenteredText cx={cx} cy={top + headerH / 2} text={label} maxWidth={node.w - 8} />
         </>
       ) : (
         <>
-          <StickFigure cx={cx} top={top + 2} height={48} width={36} />
+          <StickFigure cx={cx} top={top + 2} height={48} width={36} p={p} />
           <SvgText x={cx} y={top + headerH - 6} anchor="middle">
             {label}
           </SvgText>
@@ -189,14 +216,14 @@ function LifelineShape({ node, info }: { node: UmlNode; info?: LifelineInfo }) {
           y={a.start}
           width={ACTIVATION_W}
           height={a.end - a.start}
-          fill={COLORS.fill}
-          stroke={COLORS.stroke}
+          fill={p.fill}
+          stroke={p.stroke}
           strokeWidth={SW}
           data-part="body"
         />
       ))}
       {info?.destroyedAt !== undefined && (
-        <g stroke={COLORS.stroke} strokeWidth={2}>
+        <g stroke={p.stroke} strokeWidth={2}>
           <line x1={cx - 10} y1={info.destroyedAt - 10} x2={cx + 10} y2={info.destroyedAt + 10} />
           <line x1={cx - 10} y1={info.destroyedAt + 10} x2={cx + 10} y2={info.destroyedAt - 10} />
         </g>
@@ -206,6 +233,7 @@ function LifelineShape({ node, info }: { node: UmlNode; info?: LifelineInfo }) {
 }
 
 function FragmentShape({ node }: { node: UmlNode }) {
+  const p = paletteOf(node);
   const { x, y, w, h } = node;
   const op = node.operator ?? 'alt';
   const lw = Math.max(44, measureText(op, 12, true) + 20);
@@ -214,13 +242,13 @@ function FragmentShape({ node }: { node: UmlNode }) {
   const operandTops = [y, ...dividers.map((d) => y + h * d)];
   return (
     <g>
-      <rect x={x} y={y} width={w} height={h} fill="none" stroke={COLORS.stroke} strokeWidth={SW} style={{ pointerEvents: 'visibleStroke' }} />
-      <path d={`M${x},${y} h${lw} v12 l-8,8 h${-(lw - 8)} z`} fill={COLORS.fill} stroke={COLORS.stroke} strokeWidth={SW} />
+      <rect x={x} y={y} width={w} height={h} fill="none" stroke={p.stroke} strokeWidth={SW} style={{ pointerEvents: 'visibleStroke' }} />
+      <path d={`M${x},${y} h${lw} v12 l-8,8 h${-(lw - 8)} z`} fill={p.fill} stroke={p.stroke} strokeWidth={SW} />
       <SvgText x={x + 7} y={y + 15} bold size={12}>
         {op}
       </SvgText>
       {dividers.map((d, i) => (
-        <line key={i} x1={x} y1={y + h * d} x2={x + w} y2={y + h * d} stroke={COLORS.stroke} strokeWidth={1.2} strokeDasharray="7 4" />
+        <line key={i} x1={x} y1={y + h * d} x2={x + w} y2={y + h * d} stroke={p.stroke} strokeWidth={1.2} strokeDasharray="7 4" />
       ))}
       {op === 'ref' ? (
         <CenteredText cx={x + w / 2} cy={y + h / 2 + 6} text={node.name} maxWidth={w - 20} />
@@ -248,14 +276,15 @@ export function NodeShape({ node, lifeline }: Props) {
   const { x, y, w, h } = b;
   const cx = x + w / 2;
   const cy = y + h / 2;
-  const stroke = { stroke: COLORS.stroke, strokeWidth: SW };
+  const p = paletteOf(node);
+  const stroke = { stroke: p.stroke, strokeWidth: SW };
 
   switch (node.kind) {
     case 'actor':
       return (
         <g>
           <rect x={x} y={y} width={w} height={h} fill="transparent" />
-          <StickFigure cx={cx} top={y} height={h - 22} width={w} />
+          <StickFigure cx={cx} top={y} height={h - 22} width={w} p={p} />
           <SvgText x={cx} y={y + h - 4} anchor="middle">
             {node.name}
           </SvgText>
@@ -264,14 +293,14 @@ export function NodeShape({ node, lifeline }: Props) {
     case 'useCase':
       return (
         <g>
-          <ellipse cx={cx} cy={cy} rx={w / 2} ry={h / 2} fill={COLORS.fill} {...stroke} />
+          <ellipse cx={cx} cy={cy} rx={w / 2} ry={h / 2} fill={p.fill} {...stroke} />
           <CenteredText cx={cx} cy={cy} text={node.name} maxWidth={w * 0.78} />
         </g>
       );
     case 'systemBoundary':
       return (
         <g>
-          <rect x={x} y={y} width={w} height={h} fill={COLORS.containerFill} {...stroke} />
+          <rect x={x} y={y} width={w} height={h} fill={p.cfill} {...stroke} />
           <SvgText x={cx} y={y + 22} anchor="middle" bold>
             {node.name}
           </SvgText>
@@ -282,7 +311,7 @@ export function NodeShape({ node, lifeline }: Props) {
       const ls = wrapText(node.text ?? '', w - 16);
       return (
         <g>
-          <path d={`M${x},${y} H${x + w - f} L${x + w},${y + f} V${y + h} H${x} Z`} fill="#fffbea" {...stroke} />
+          <path d={`M${x},${y} H${x + w - f} L${x + w},${y + f} V${y + h} H${x} Z`} fill={node.fill ?? '#fffbea'} {...stroke} />
           <path d={`M${x + w - f},${y} V${y + f} H${x + w}`} fill="none" {...stroke} />
           {ls.map((l, i) => (
             <SvgText key={i} x={x + 8} y={y + 18 + i * LINE_HEIGHT} size={12}>
@@ -293,12 +322,12 @@ export function NodeShape({ node, lifeline }: Props) {
       );
     }
     case 'initial':
-      return <circle cx={cx} cy={cy} r={w / 2} fill={COLORS.stroke} />;
+      return <circle cx={cx} cy={cy} r={w / 2} fill={p.stroke} />;
     case 'activityFinal':
       return (
         <g>
-          <circle cx={cx} cy={cy} r={w / 2 - 1} fill={COLORS.fill} {...stroke} />
-          <circle cx={cx} cy={cy} r={w / 2 - 6} fill={COLORS.stroke} />
+          <circle cx={cx} cy={cy} r={w / 2 - 1} fill={p.fill} {...stroke} />
+          <circle cx={cx} cy={cy} r={w / 2 - 6} fill={p.stroke} />
         </g>
       );
     case 'flowFinal': {
@@ -306,7 +335,7 @@ export function NodeShape({ node, lifeline }: Props) {
       const k = r * 0.7;
       return (
         <g>
-          <circle cx={cx} cy={cy} r={r} fill={COLORS.fill} {...stroke} />
+          <circle cx={cx} cy={cy} r={r} fill={p.fill} {...stroke} />
           <line x1={cx - k} y1={cy - k} x2={cx + k} y2={cy + k} {...stroke} />
           <line x1={cx - k} y1={cy + k} x2={cx + k} y2={cy - k} {...stroke} />
         </g>
@@ -315,7 +344,7 @@ export function NodeShape({ node, lifeline }: Props) {
     case 'action':
       return (
         <g>
-          <rect x={x} y={y} width={w} height={h} rx={Math.min(14, h / 2)} fill={COLORS.fill} {...stroke} />
+          <rect x={x} y={y} width={w} height={h} rx={Math.min(14, h / 2)} fill={p.fill} {...stroke} />
           <CenteredText cx={cx} cy={cy} text={node.name} maxWidth={w - 16} />
         </g>
       );
@@ -323,7 +352,7 @@ export function NodeShape({ node, lifeline }: Props) {
     case 'merge':
       return (
         <g>
-          <polygon points={`${cx},${y} ${x + w},${cy} ${cx},${y + h} ${x},${cy}`} fill={COLORS.fill} {...stroke} />
+          <polygon points={`${cx},${y} ${x + w},${cy} ${cx},${y + h} ${x},${cy}`} fill={p.fill} {...stroke} />
           {node.name && (
             <SvgText x={x + w + 6} y={y + 4} size={12} fill={COLORS.muted}>
               {node.name}
@@ -333,32 +362,32 @@ export function NodeShape({ node, lifeline }: Props) {
       );
     case 'fork':
     case 'join':
-      return <rect x={x} y={y} width={w} height={h} rx={1.5} fill={COLORS.stroke} />;
+      return <rect x={x} y={y} width={w} height={h} rx={1.5} fill={p.stroke} />;
     case 'objectNode':
       return (
         <g>
-          <rect x={x} y={y} width={w} height={h} fill={COLORS.fill} {...stroke} />
+          <rect x={x} y={y} width={w} height={h} fill={p.fill} {...stroke} />
           <CenteredText cx={cx} cy={cy} text={node.name} maxWidth={w - 12} />
         </g>
       );
     case 'sendSignal':
       return (
         <g>
-          <polygon points={`${x},${y} ${x + w - 16},${y} ${x + w},${cy} ${x + w - 16},${y + h} ${x},${y + h}`} fill={COLORS.fill} {...stroke} />
+          <polygon points={`${x},${y} ${x + w - 16},${y} ${x + w},${cy} ${x + w - 16},${y + h} ${x},${y + h}`} fill={p.fill} {...stroke} />
           <CenteredText cx={cx - 8} cy={cy} text={node.name} maxWidth={w - 28} />
         </g>
       );
     case 'acceptEvent':
       return (
         <g>
-          <polygon points={`${x},${y} ${x + w},${y} ${x + w},${y + h} ${x},${y + h} ${x + 16},${cy}`} fill={COLORS.fill} {...stroke} />
+          <polygon points={`${x},${y} ${x + w},${y} ${x + w},${y + h} ${x},${y + h} ${x + 16},${cy}`} fill={p.fill} {...stroke} />
           <CenteredText cx={cx + 8} cy={cy} text={node.name} maxWidth={w - 28} />
         </g>
       );
     case 'partition':
       return (
         <g>
-          <rect x={x} y={y} width={w} height={h} fill={COLORS.containerFill} {...stroke} />
+          <rect x={x} y={y} width={w} height={h} fill={p.cfill} {...stroke} />
           <line x1={x} y1={y + 30} x2={x + w} y2={y + 30} {...stroke} />
           <SvgText x={cx} y={y + 20} anchor="middle" bold>
             {node.name}
@@ -378,8 +407,8 @@ export function NodeShape({ node, lifeline }: Props) {
       const tabW = Math.max(70, measureText(node.name, FONT_SIZE, true) + 20);
       return (
         <g>
-          <rect x={x} y={y} width={tabW} height={22} fill={COLORS.shade} {...stroke} />
-          <rect x={x} y={y + 22} width={w} height={h - 22} fill={COLORS.containerFill} {...stroke} />
+          <rect x={x} y={y} width={tabW} height={22} fill={p.shade} {...stroke} />
+          <rect x={x} y={y + 22} width={w} height={h - 22} fill={p.cfill} {...stroke} />
           <SvgText x={x + 10} y={y + 16} bold>
             {node.name}
           </SvgText>
@@ -396,8 +425,8 @@ export function NodeShape({ node, lifeline }: Props) {
       const st = node.kind === 'component' ? stereo(node.stereotype || 'component') : stereo(node.stereotype);
       return (
         <g>
-          <rect x={x} y={y} width={w} height={h} fill={COLORS.fill} {...stroke} />
-          {node.kind === 'component' ? <ComponentIcon x={x + w - 24} y={y + 6} /> : <DocIcon x={x + w - 20} y={y + 6} />}
+          <rect x={x} y={y} width={w} height={h} fill={p.fill} {...stroke} />
+          {node.kind === 'component' ? <ComponentIcon x={x + w - 24} y={y + 6} p={p} /> : <DocIcon x={x + w - 20} y={y + 6} p={p} />}
           <SvgText x={cx} y={cy - (st ? 1 : -5)} anchor="middle" size={12}>
             {st}
           </SvgText>

@@ -24,6 +24,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
+const COLOR = /^#[0-9a-f]{6}$/i;
 const NODE_STRING_FIELDS = ['stereotype', 'parentId', 'attributes', 'operations', 'literals', 'typeName', 'text'] as const;
 const EDGE_STRING_FIELDS = ['name', 'guard', 'sourceMultiplicity', 'targetMultiplicity', 'sourceRole', 'targetRole'] as const;
 
@@ -46,6 +47,10 @@ function sanitizeNode(raw: unknown, type: DiagramType): UmlNode | null {
     if (v !== undefined) node[f] = v;
   }
   if (typeof raw.isAbstract === 'boolean') node.isAbstract = raw.isAbstract;
+  for (const f of ['fill', 'stroke'] as const) {
+    const v = str(raw[f]);
+    if (v && COLOR.test(v)) node[f] = v;
+  }
   if (raw.orientation === 'horizontal' || raw.orientation === 'vertical') node.orientation = raw.orientation;
   if (typeof raw.operator === 'string') node.operator = raw.operator as UmlNode['operator'];
   if (Array.isArray(raw.guards)) node.guards = raw.guards.map((g) => (typeof g === 'string' ? g : ''));

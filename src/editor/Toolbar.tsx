@@ -1,7 +1,8 @@
-import { ArrowLeft, Download, FileImage, FileJson, FileText, Grid3x3, Maximize, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Download, FileImage, FileJson, FileText, Grid3x3, Map as MapIcon, Maximize, Moon, Redo2, Sun, Undo2, Wand2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { DIAGRAM_TYPES } from '../model/registry';
 import { useEditor } from '../store/editorStore';
+import { usePrefs } from '../store/prefs';
 
 export type SaveStatus = 'saved' | 'saving' | 'pending' | 'error';
 
@@ -10,6 +11,7 @@ interface Props {
   onFit: () => void;
   onZoom: (factor: number) => void;
   onExport: (format: 'native' | 'png' | 'pdf' | 'svg') => void;
+  onLayout: () => void;
   saveStatus: SaveStatus;
   saveError?: string;
 }
@@ -21,13 +23,14 @@ const STATUS_LABEL: Record<SaveStatus, string> = {
   error: 'Non enregistré',
 };
 
-export function Toolbar({ onHome, onFit, onZoom, onExport, saveStatus, saveError }: Props) {
+export function Toolbar({ onHome, onFit, onZoom, onExport, onLayout, saveStatus, saveError }: Props) {
   const diagram = useEditor((s) => s.diagram)!;
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
   const zoom = useEditor((s) => s.viewport.zoom);
   const snap = useEditor((s) => s.snap);
   const { undo, redo, setSnap, updateDiagram } = useEditor.getState();
+  const { dark, minimap, setDark, setMinimap } = usePrefs();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -68,6 +71,12 @@ export function Toolbar({ onHome, onFit, onZoom, onExport, saveStatus, saveError
       </div>
 
       <div className="tool-group">
+        <button className="btn small" onClick={onLayout} disabled={!diagram.nodes.length} title="Réorganiser automatiquement le diagramme (Ctrl+Maj+L)">
+          <Wand2 size={15} /> Ranger
+        </button>
+      </div>
+
+      <div className="tool-group">
         <button className="icon-btn" onClick={() => onZoom(1 / 1.2)} title="Zoom arrière">
           <ZoomOut size={18} />
         </button>
@@ -82,6 +91,12 @@ export function Toolbar({ onHome, onFit, onZoom, onExport, saveStatus, saveError
         </button>
         <button className={`icon-btn ${snap ? 'on' : ''}`} onClick={() => setSnap(!snap)} title="Magnétisme de la grille">
           <Grid3x3 size={18} />
+        </button>
+        <button className={`icon-btn ${minimap ? 'on' : ''}`} onClick={() => setMinimap(!minimap)} title="Mini-carte">
+          <MapIcon size={18} />
+        </button>
+        <button className="icon-btn" onClick={() => setDark(!dark)} title={dark ? 'Mode clair' : 'Mode sombre'}>
+          {dark ? <Sun size={18} /> : <Moon size={18} />}
         </button>
       </div>
 

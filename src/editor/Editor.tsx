@@ -126,6 +126,12 @@ export function Editor({ id, onHome }: Props) {
     [viewportSize],
   );
 
+  const layout = useCallback(() => {
+    useEditor.getState().autoLayout();
+    requestAnimationFrame(() => fit());
+    showToast('Diagramme réorganisé — Ctrl+Z pour annuler.');
+  }, [fit, showToast]);
+
   const doExport = useCallback(
     async (format: 'native' | 'png' | 'pdf' | 'svg') => {
       const d = useEditor.getState().diagram;
@@ -157,6 +163,11 @@ export function Editor({ id, onHome }: Props) {
       }
       if (isTyping(e) || s.editing) return;
       const key = e.key.toLowerCase();
+      if (mod && e.shiftKey && key === 'l') {
+        e.preventDefault();
+        layout();
+        return;
+      }
       if (mod && key === 'z' && !e.shiftKey) {
         e.preventDefault();
         s.undo();
@@ -219,7 +230,7 @@ export function Editor({ id, onHome }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [fit, saveNow, zoomBy]);
+  }, [fit, layout, saveNow, zoomBy]);
 
   // Validation UML en continu
   const deferred = useDeferredValue(diagram);
@@ -247,6 +258,7 @@ export function Editor({ id, onHome }: Props) {
         onFit={fit}
         onZoom={zoomBy}
         onExport={doExport}
+        onLayout={layout}
         saveStatus={saveStatus}
         saveError={saveError}
       />

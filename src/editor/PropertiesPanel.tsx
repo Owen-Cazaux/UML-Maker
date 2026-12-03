@@ -1,7 +1,8 @@
-import { ArrowLeftRight, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, RotateCcw, Trash2 } from 'lucide-react';
 import { DIAGRAM_TYPES, EDGE_KINDS, FRAGMENT_OPERATORS, NODE_KINDS, edgeAllowed, isMessage } from '../model/registry';
 import type { FragmentOperator, Issue, Navigability, UmlEdge, UmlNode } from '../model/types';
 import { useEditor } from '../store/editorStore';
+import { FixButton } from './IssuesPanel';
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
@@ -19,6 +20,71 @@ function TextInput({ value, onChange, placeholder }: { value: string; onChange: 
 
 function TextArea({ value, onChange, placeholder, rows = 4 }: { value: string; onChange: (v: string) => void; placeholder?: string; rows?: number }) {
   return <textarea rows={rows} value={value} placeholder={placeholder} spellCheck={false} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />;
+}
+
+/** Couleurs prêtes à l'emploi : fond clair et bordure assortie. */
+const SWATCHES: { name: string; fill: string; stroke: string }[] = [
+  { name: 'Bleu', fill: '#dbeafe', stroke: '#1d4ed8' },
+  { name: 'Vert', fill: '#dcfce7', stroke: '#15803d' },
+  { name: 'Jaune', fill: '#fef9c3', stroke: '#a16207' },
+  { name: 'Orange', fill: '#ffedd5', stroke: '#c2410c' },
+  { name: 'Rouge', fill: '#fee2e2', stroke: '#b91c1c' },
+  { name: 'Violet', fill: '#ede9fe', stroke: '#6d28d9' },
+  { name: 'Rose', fill: '#fce7f3', stroke: '#be185d' },
+  { name: 'Gris', fill: '#f1f5f9', stroke: '#475569' },
+];
+
+/** Couleur de fond et de bordure des éléments sélectionnés. */
+function ColorField({ nodes }: { nodes: UmlNode[] }) {
+  const mutate = useEditor((s) => s.mutate);
+  const ids = new Set(nodes.map((n) => n.id));
+  const first = nodes[0];
+  const apply = (patch: { fill?: string; stroke?: string }, coalesceKey?: string) =>
+    mutate(
+      (d) => {
+        for (const n of d.nodes) {
+          if (!ids.has(n.id)) continue;
+          for (const k of ['fill', 'stroke'] as const) {
+            if (!(k in patch)) continue;
+            if (patch[k]) n[k] = patch[k];
+            else delete n[k];
+          }
+        }
+      },
+      { coalesceKey },
+    );
+  const same = (k: 'fill' | 'stroke') => (nodes.every((n) => n[k] === first[k]) ? first[k] : undefined);
+  const fill = same('fill');
+  const stroke = same('stroke');
+  return (
+    <div className="field">
+      <span className="field-label">Couleur{nodes.length > 1 ? ` (${nodes.length} éléments)` : ''}</span>
+      <div className="swatches">
+        <button className={`swatch none ${!fill && !stroke ? 'on' : ''}`} title="Couleurs par défaut" onClick={() => apply({ fill: undefined, stroke: undefined })}>
+          <RotateCcw size={12} />
+        </button>
+        {SWATCHES.map((c) => (
+          <button
+            key={c.name}
+            className={`swatch ${fill === c.fill && stroke === c.stroke ? 'on' : ''}`}
+            title={c.name}
+            style={{ background: c.fill, borderColor: c.stroke }}
+            onClick={() => apply({ fill: c.fill, stroke: c.stroke })}
+          />
+        ))}
+      </div>
+      <div className="color-row">
+        <label>
+          Fond
+          <input type="color" value={fill ?? '#ffffff'} onChange={(e) => apply({ fill: e.target.value }, `${first.id}:fill`)} />
+        </label>
+        <label>
+          Bordure
+          <input type="color" value={stroke ?? '#1f2937'} onChange={(e) => apply({ stroke: e.target.value }, `${first.id}:stroke`)} />
+        </label>
+      </div>
+    </div>
+  );
 }
 
 const STEREOTYPED = new Set(['actor', 'useCase', 'action', 'class', 'interface', 'enumeration', 'package', 'node', 'device', 'executionEnvironment', 'artifact', 'component', 'deploymentSpec', 'objectNode']);
@@ -101,6 +167,8 @@ function NodeProperties({ node }: { node: UmlNode }) {
       )}
 
       {node.kind === 'fragment' && <FragmentProperties node={node} />}
+
+      <ColorField nodes={[node]} />
     </>
   );
 }
@@ -295,8 +363,10 @@ function DiagramProperties() {
           <dd>zoom</dd>
           <dt>Espace+glisser</dt>
           <dd>se déplacer</dd>
+          <dt>Ctrl+Maj+L</dt>
+          <dd>ranger le diagramme</dd>
           <dt>Alt (glisser)</dt>
-          <dd>sans magnétisme</dd>
+          <dd>sans magnétisme ni guides</dd>
         </dl>
       </div>
     </>
@@ -319,7 +389,10 @@ export function PropertiesPanel({ issues }: { issues: Issue[] }) {
         <ul className="issue-list compact">
           {related.map((i, k) => (
             <li key={k} className={i.severity}>
-              {i.message}
+              <span>
+                {i.message}
+                <FixButton issue={i} />
+              </span>
             </li>
           ))}
         </ul>
@@ -327,6 +400,7 @@ export function PropertiesPanel({ issues }: { issues: Issue[] }) {
       {node && <NodeProperties key={node.id} node={node} />}
       {edge && <EdgeProperties key={edge.id} edge={edge} />}
       {selection.length > 1 && <p className="panel-desc">{selection.length} éléments sélectionnés.</p>}
+      {selection.length > 1 && diagram.nodes.some((n) => selection.includes(n.id)) && <ColorField nodes={diagram.nodes.filter((n) => selection.includes(n.id))} />}
       {selection.length === 0 && <DiagramProperties />}
       {selection.length > 0 && (
         <button className="btn danger small" onClick={deleteSelection}>

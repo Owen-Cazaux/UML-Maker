@@ -2,6 +2,7 @@ import { produce, type Draft } from 'immer';
 import { create } from 'zustand';
 import { createEdge, createNode, newId } from '../model/factory';
 import { descendants, findContainer, nodeBounds } from '../model/geometry';
+import { autoLayout } from '../model/layout';
 import { NODE_KINDS } from '../model/registry';
 import type { Diagram, EdgeKind, NodeKind, UmlEdge, UmlNode } from '../model/types';
 
@@ -92,6 +93,8 @@ export interface EditorState {
   nudge(dx: number, dy: number): void;
   /** Recalcule les conteneurs des éléments déplacés. */
   reparent(ids: string[], d?: Draft<Diagram>): void;
+  /** Réorganise automatiquement tout le diagramme. */
+  autoLayout(): void;
 }
 
 export const snapValue = (v: number, on: boolean) => (on ? Math.round(v / GRID) * GRID : Math.round(v));
@@ -366,6 +369,13 @@ export const useEditor = create<EditorState>((set, get) => ({
       },
       { coalesceKey: 'nudge' },
     );
+  },
+
+  autoLayout() {
+    get().mutate((d) => {
+      autoLayout(d as Diagram);
+      applyReparent(d, d.nodes.map((n) => n.id));
+    });
   },
 
   reparent(ids, draft) {
